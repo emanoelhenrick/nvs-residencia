@@ -1,10 +1,54 @@
-<section class="card" style="margin-top: 16px">
-  <h2>Última alteração de acesso</h2>
+<section class="card access-card">
+  <header class="card-header">
+    <div class="header-left">
+      <span class="shield-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+      </span>
+      <h2>Última alteração de acesso</h2>
+    </div>
+
+    @if (log()) {
+      <span class="status-badge">Registrado</span>
+    }
+  </header>
+
   @if (log(); as l) {
-    <p class="small muted" style="margin-top: 8px">{{ stamp(l.at) }} · {{ l.by }}</p>
-    <p class="strong" style="margin-top: 6px">{{ l.title }}</p>
-    <p>{{ l.text }}</p>
+    <div class="log-content">
+      <div class="log-callout">
+        <p class="strong log-title">{{ l.title }}</p>
+        @if (parsedText().change) {
+          <p class="log-text">{{ parsedText().change }}</p>
+        }
+        @if (parsedText().justification) {
+          <p class="log-justification muted">{{ parsedText().justification }}</p>
+        }
+      </div>
+
+      <footer class="log-footer small muted">
+        <span class="author-info">
+          <span class="author-avatar" aria-hidden="true">{{ initials() }}</span>
+          <span>{{ formattedBy() }}</span>
+        </span>
+
+        <span class="timestamp">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          {{ stamp(l.at) }}
+        </span>
+      </footer>
+    </div>
   } @else {
-    <p class="muted" style="margin-top: 8px">Nenhuma alteração registrada.</p>
+    <div class="empty-box muted">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </svg>
+      <p>Nenhuma alteração registrada.</p>
+    </div>
   }
 </section>

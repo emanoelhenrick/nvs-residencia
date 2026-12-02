@@ -39,6 +39,11 @@ public class SlaService {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
+    /** Fuso horário de referência do SLA (também usado nos horários exibidos no histórico). */
+    public ZoneId zone() {
+        return zone;
+    }
+
     public SlaMetrics snapshot(Ticket ticket) {//recebe o chamado e verifica a prioridade
         TicketPriority priority = ticket.getPriority();
         if (priority == null) {

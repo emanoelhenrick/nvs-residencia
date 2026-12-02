@@ -37,8 +37,15 @@ public class SecurityConfig {
 		.requestMatchers(HttpMethod.GET, "/health").permitAll()
 		.requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
 		.requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
+		.requestMatchers(HttpMethod.POST, "/api/v1/auth/forgot-password").permitAll()
+		.requestMatchers(HttpMethod.GET, "/api/v1/units").permitAll()
 		.anyRequest().authenticated()
 		)
+		.exceptionHandling(ex -> ex
+		.authenticationEntryPoint((request, response, authException) ->
+		JsonErrors.write(response, 401, "Autenticação necessária."))
+		.accessDeniedHandler((request, response, accessDeniedException) ->
+		JsonErrors.write(response, 403, "Seu perfil não permite esta ação.")))
 		.addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
 		.build();
 	}

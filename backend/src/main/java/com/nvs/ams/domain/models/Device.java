@@ -18,8 +18,8 @@ public class Device {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "location_id")
-    private Location location;
+    @JoinColumn(name = "unit_id")
+    private Unit unit;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
