@@ -39,7 +39,7 @@ export class Login {
     this.loading.set(true);
     const { email, password } = this.form.getRawValue();
 
-    this._authService.login({ username: email, password }).subscribe({
+    this._authService.login({ email, password }).subscribe({
       next: ({ token }) => {
         this.loading.set(false);
         if (!this._session.start(token)) {

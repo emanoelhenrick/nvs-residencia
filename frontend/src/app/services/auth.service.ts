@@ -12,7 +12,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly _http = inject(HttpClient);
-  private readonly _url = environment.api;
+  private readonly _url = `${environment.api}/auth`;
 
   login(credential: ILoginPayload): Observable<IAuthResponse> {
     return this._http.post<IAuthResponse>(`${this._url}/login`, credential);
