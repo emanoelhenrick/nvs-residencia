@@ -1,0 +1,59 @@
+<div class="page">
+  <app-page-header
+    title="Atendimento"
+    subtitle="Fila de chamados atribuídos à equipe · acompanhe prioridade, atendimento e SLA."
+  />
+  <button type="button" class="btn btn-primary" (click)="load(true)" style="margin-bottom: 16px">
+    <app-icon name="refresh" [size]="16" /> Atualizar fila
+  </button>
+  <span class="small muted" style="margin-left: 10px">Última atualização: {{ stamp() }}</span>
+
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar a fila">
+      A consulta falhou. Confira a conexão e tente novamente.
+      <button actions type="button" class="btn btn-primary" (click)="load()">Tentar novamente</button>
+    </app-empty-state>
+  } @else {
+    <section class="kpis">
+      <app-kpi-card
+        label="SLA violado"
+        [value]="violated()"
+        hint="Prazo de solução ultrapassado"
+        [tone]="violated() ? 'danger' : 'default'"
+      />
+      <app-kpi-card label="Em atendimento" [value]="working()" hint="Chamados em trabalho" />
+      <app-kpi-card
+        label="SLA em atenção"
+        [value]="attention()"
+        hint="80% ou mais do TMS consumido"
+        tone="warn"
+      />
+    </section>
+
+    <app-attendance-filters [assignees]="assignees()" (changed)="filters.set($event)" />
+
+    <h2>Chamados em atendimento</h2>
+    <p class="small muted" style="margin: 6px 0 14px">
+      {{ rows().length }} {{ rows().length === 1 ? 'chamado' : 'chamados' }} · ordenados pela urgência
+      do SLA
+    </p>
+    @if (loading() && !rows().length) {
+      <p class="muted" role="status">Carregando fila…</p>
+    }
+    <div class="grid">
+      @for (r of rows(); track r.t.id) {
+        <app-queue-card [ticket]="r.t" [sla]="r.sla" [units]="units()" />
+      } @empty {
+        @if (!loading()) {
+          <p class="muted">Nenhum chamado encontrado com os filtros atuais.</p>
+        }
+      }
+    </div>
+  }
+  <div style="margin-top: 20px">
+    <app-callout variant="warning">
+      Atenção: o SLA deve refletir o cálculo do backend. Estados aguardando solicitante/fornecedor
+      pausam a contagem conforme as regras do projeto.
+    </app-callout>
+  </div>
+</div>

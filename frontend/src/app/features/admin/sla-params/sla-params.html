@@ -1,0 +1,203 @@
+@if (!canEdit()) {
+  <div style="margin-bottom: 16px">
+    <app-callout variant="info">Somente o líder altera estas regras. Você está vendo os valores em vigor.</app-callout>
+  </div>
+}
+
+<!-- Prazos de SLA -->
+<section class="card" style="margin-bottom: 16px">
+  <h2>Prazos de SLA por prioridade</h2>
+  <p class="hint" style="margin: 4px 0 14px">
+    TMR = primeira resposta; TMS = solução, em minutos. Alterações valem para prazos calculados a
+    partir de agora.
+    @if (policiesMeta().at) {
+      Última alteração: {{ when(policiesMeta().at!) }}{{ policiesMeta().by ? ' · ' + policiesMeta().by : '' }}.
+    }
+  </p>
+  @if (loading()) {
+    <p class="muted" role="status">Carregando…</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Prioridade</th>
+            <th>TMR (min)</th>
+            <th>TMS (min)</th>
+            <th>Cobertura</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of policies(); track p.priority) {
+            <tr>
+              <td>{{ p.priority }}</td>
+              <td>
+                @if (canEdit()) {
+                  <input
+                    class="input"
+                    type="number"
+                    min="1"
+                    style="max-width: 110px"
+                    [attr.aria-label]="'TMR ' + p.priority"
+                    [value]="p.tmrMinutes"
+                    (input)="setPolicy(p.priority, 'tmrMinutes', $any($event.target).value)"
+                  />
+                  <span class="hint"> {{ dur(p.tmrMinutes) }}</span>
+                } @else {
+                  {{ dur(p.tmrMinutes) }}
+                }
+              </td>
+              <td>
+                @if (canEdit()) {
+                  <input
+                    class="input"
+                    type="number"
+                    min="1"
+                    style="max-width: 110px"
+                    [attr.aria-label]="'TMS ' + p.priority"
+                    [value]="p.tmsMinutes"
+                    (input)="setPolicy(p.priority, 'tmsMinutes', $any($event.target).value)"
+                  />
+                  <span class="hint"> {{ dur(p.tmsMinutes) }}</span>
+                } @else {
+                  {{ dur(p.tmsMinutes) }}
+                }
+              </td>
+              <td>{{ p.coverage }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (policyError()) {
+      <span class="field-error">{{ policyError() }}</span>
+    }
+    @if (canEdit()) {
+      <div style="margin-top: 14px">
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="!!policyError() || saving() === 'sla'"
+          (click)="saveSla()"
+        >
+          Salvar prazos
+        </button>
+      </div>
+    }
+  }
+</section>
+
+<!-- Matriz S × U -->
+<section class="card" style="margin-bottom: 16px">
+  <h2>Matriz de prioridade (severidade × urgência)</h2>
+  <p class="hint" style="margin: 4px 0 14px">
+    Define a prioridade aplicada na triagem e na reavaliação. Chamados já classificados não mudam.
+    @if (matrixMeta().at) {
+      Última alteração: {{ when(matrixMeta().at!) }}{{ matrixMeta().by ? ' · ' + matrixMeta().by : '' }}.
+    }
+  </p>
+  @if (!loading()) {
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Severidade</th>
+            @for (u of urgencies; track u) {
+              <th>Urgência {{ urgLabel[u] }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of severities; track s) {
+            <tr>
+              <td>{{ sevLabel[s] }}</td>
+              @for (u of urgencies; track u) {
+                <td>
+                  @if (canEdit()) {
+                    <select
+                      class="select"
+                      style="max-width: 90px"
+                      [attr.aria-label]="s + ' × ' + urgLabel[u]"
+                      [value]="cell(s, u)"
+                      (change)="setCell(s, u, $any($event.target).value)"
+                    >
+                      @for (p of prios; track p) {
+                        <option [value]="p" [selected]="cell(s, u) === p">{{ p }}</option>
+                      }
+                    </select>
+                  } @else {
+                    {{ cell(s, u) || '—' }}
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (canEdit()) {
+      <div style="margin-top: 14px">
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="matrix().length !== 12 || saving() === 'matrix'"
+          (click)="saveMatrix()"
+        >
+          Salvar matriz
+        </button>
+      </div>
+    }
+  }
+</section>
+
+<!-- Surto -->
+<section class="card">
+  <h2>Regra de surto</h2>
+  <p class="hint" style="margin: 4px 0 14px">
+    Quantos chamados da mesma categoria e unidade, dentro de quantos minutos, geram alerta à
+    triagem e a sugestão de incidente pai. O vínculo continua sendo uma decisão humana.
+  </p>
+  @if (!loading()) {
+    <div class="grid-2">
+      <div class="field">
+        <label class="label" for="obMin">Mínimo de chamados</label>
+        <input
+          id="obMin"
+          class="input"
+          type="number"
+          min="2"
+          max="50"
+          [disabled]="!canEdit()"
+          [value]="outbreak().minTickets"
+          (input)="setOutbreak('minTickets', $any($event.target).value)"
+        />
+      </div>
+      <div class="field">
+        <label class="label" for="obWin">Janela (minutos)</label>
+        <input
+          id="obWin"
+          class="input"
+          type="number"
+          min="1"
+          max="1440"
+          [disabled]="!canEdit()"
+          [value]="outbreak().windowMinutes"
+          (input)="setOutbreak('windowMinutes', $any($event.target).value)"
+        />
+      </div>
+    </div>
+    @if (outbreakError()) {
+      <span class="field-error">{{ outbreakError() }}</span>
+    }
+    @if (canEdit()) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        [disabled]="!!outbreakError() || saving() === 'outbreak'"
+        (click)="saveOutbreak()"
+      >
+        Salvar regra de surto
+      </button>
+    }
+  }
+</section>

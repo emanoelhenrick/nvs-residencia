@@ -1,0 +1,26 @@
+@let t = ticket();
+<app-callout variant="info" [title]="children().length + ' chamados vinculados ao Incidente Pai'">
+  O vínculo não altera automaticamente status, severidade ou prioridade dos filhos. Cada chamado mantém
+  seu atendimento e registro de SLA.
+</app-callout>
+@if (t.group; as g) {
+  <app-group-decision-card [group]="g" />
+}
+<section class="card">
+  <div class="row-between" style="gap: 12px; margin-bottom: 14px">
+    <h2>Chamados filhos</h2>
+    @if (canLink()) {
+      <button type="button" class="btn" (click)="linking.set(true)">Vincular chamados</button>
+    }
+  </div>
+  <div class="stack">
+    @for (c of children(); track c.id) {
+      <app-child-ticket-card [child]="c" [parentId]="t.id" [group]="t.group" />
+    } @empty {
+      <p class="muted">{{ loaded() ? 'Nenhum chamado vinculado ainda.' : 'Carregando chamados filhos…' }}</p>
+    }
+  </div>
+</section>
+@if (linking()) {
+  <app-link-children-modal [parent]="t" (done)="onLinked()" (closed)="linking.set(false)" />
+}
