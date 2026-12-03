@@ -4,8 +4,9 @@ import { fmtDateTime } from '../../../../utils/dates';
 
 @Component({
   selector: 'app-first-response-card',
+  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: './first-response.html',
+  templateUrl: './first-response-card.html',
 })
 export class FirstResponseCard {
   readonly response = input<IFirstResponse | null>(null);
