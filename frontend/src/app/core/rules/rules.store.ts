@@ -9,11 +9,6 @@ import {
 import { IOutbreakConfig, IPriorityMatrix, ISlaPolicies } from '../../models';
 import { ConfigService } from '../../services/config.service';
 
-/**
- * Carrega as regras configuráveis do servidor e aplica sobre as constantes usadas pelas telas
- * (SLA_PARAMS, PRIORITY_MATRIX, OUTBREAK_RULE). Se a API falhar, ficam os valores padrão.
- * `version` muda a cada aplicação para que telas com computed() possam reagir.
- */
 @Injectable({ providedIn: 'root' })
 export class RulesStore {
   private readonly _config = inject(ConfigService);
