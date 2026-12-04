@@ -1,0 +1,52 @@
+<div class="page">
+  <app-page-header
+    title="Triagem"
+    [subtitle]="'Fila N1 · Classificação e atribuição · Visão de ' + stamp()"
+  />
+  @if (error()) {
+    <app-empty-state icon="alert" title="Não foi possível carregar a fila de triagem">
+      A consulta falhou. Confira a conexão e tente novamente.
+      <button actions type="button" class="btn btn-primary" (click)="load()">Tentar novamente</button>
+    </app-empty-state>
+  } @else if (loading()) {
+    <p class="muted" role="status">Carregando fila…</p>
+  } @else {
+    <div class="layout">
+      <app-triage-queue
+        [items]="queue()"
+        [units]="units()"
+        [selectedId]="selected()?.id ?? null"
+        (select)="picked.set($event)"
+      />
+      @if (selected(); as t) {
+        <div class="stack">
+        @if (outbreak(); as o) {
+          <app-callout variant="warning" title="Possível surto">
+            {{ o.ticketIds.length }} chamados de {{ o.category }} na mesma unidade em até
+            {{ o.windowMinutes }} min (regra: {{ o.minTickets }} ou mais): {{ o.ticketIds.join(', ') }}.
+            Avalie o vínculo a um incidente pai abaixo; nada é vinculado automaticamente.
+          </app-callout>
+        }
+        <app-classify-form
+          [ticket]="t"
+          [units]="units()"
+          (saved)="onSaved()"
+          (changed)="load()"
+        />
+        </div>
+      } @else {
+        <section class="card">
+          <h2>Nada a classificar</h2>
+          <p class="muted" style="margin-top: 8px">
+            Todos os chamados da fila já foram classificados e atribuídos.
+          </p>
+        </section>
+      }
+    </div>
+    <div class="stack" style="margin-top: 16px">
+      @for (g of groups(); track g.key) {
+        <app-incident-panel [group]="g" [units]="units()" (changed)="load()" />
+      }
+    </div>
+  }
+</div>

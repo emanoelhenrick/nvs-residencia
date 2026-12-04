@@ -148,6 +148,29 @@ class SlaServiceTest {
         assertTrue(metrics.tmsBreached());
     }
 
+    @Test
+    void usesConfiguredTargetsInsteadOfEnumDefaults() {
+        SlaTargets configured = new SlaTargets() {
+            @Override
+            public java.time.Duration firstResponse(TicketPriority priority) {
+                return java.time.Duration.ofMinutes(10);
+            }
+
+            @Override
+            public java.time.Duration resolution(TicketPriority priority) {
+                return java.time.Duration.ofMinutes(60);
+            }
+        };
+        SlaService service = new SlaService(Clock.fixed(Instant.parse("2026-10-09T20:00:00Z"), ZoneOffset.UTC),
+                "America/Recife", "", configured);
+        Ticket ticket = ticket("2026-10-09T20:00:00Z", TicketPriority.P1);
+
+        SlaService.SlaMetrics metrics = service.snapshot(ticket);
+
+        assertEquals(10, metrics.tmrTargetMinutes());
+        assertEquals(Instant.parse("2026-10-09T21:00:00Z"), metrics.tmsDeadlineAt());
+    }
+
     private static SlaService serviceAt(String now, String holidays) {
         return new SlaService(
                 Clock.fixed(Instant.parse(now), ZoneOffset.UTC),

@@ -38,13 +38,13 @@ public class SecurityFilter extends OncePerRequestFilter {
             try {
                 userEmail = jwtUtil.validate(token);
             } catch (JwtException | IllegalArgumentException exception) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido");
+                JsonErrors.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Sessão expirada ou token inválido.");
                 return;
             }
 
             UserDetails userDetails = userRepository.findUserDetailsByEmail(userEmail);
-            if (userDetails == null) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Usuário não encontrado");
+            if (userDetails == null || !userDetails.isEnabled()) {
+                JsonErrors.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Usuário inativo ou inexistente.");
                 return;
             }
 

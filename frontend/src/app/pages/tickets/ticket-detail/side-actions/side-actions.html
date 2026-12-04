@@ -1,0 +1,17 @@
+@if (caps().continue) {
+  <app-continue-button [ticketId]="ticket().id" (done)="changed.emit()" />
+}
+@if (caps().close) {
+  <button type="button" class="btn btn-primary" (click)="action.emit('close')">
+    Encerrar chamado
+  </button>
+}
+@if (caps().priority) {
+  <button type="button" class="btn" (click)="action.emit('priority')">Reavaliar prioridade</button>
+}
+@if (caps().escalate) {
+  <button type="button" class="btn" (click)="action.emit('escalation')">Escalonar</button>
+}
+@if (caps().cancel) {
+  <button type="button" class="btn" (click)="cancel.emit()">Cancelar com justificativa</button>
+}
