@@ -1,81 +1,135 @@
+
 package com.nvs.ams.services.auth;
 
 import com.nvs.ams.domain.models.User;
-import com.nvs.ams.domain.models.Location;
+import com.nvs.ams.domain.models.Unit;
 import com.nvs.ams.domain.models.Team;
 import com.nvs.ams.domain.models.enums.UserRole;
-import com.nvs.ams.infra.repositories.LocationRepository;
+import com.nvs.ams.infra.repositories.UnitRepository;
 import com.nvs.ams.infra.repositories.TeamRepository;
 import com.nvs.ams.infra.repositories.UserRepository;
 import com.nvs.ams.presentation.exception.ApiException;
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class RegisterNewUserService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final UnitRepository unitRepository;
+    private final TeamRepository teamRepository;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Transactional
+    public User registerRequester(
+            String name, String email, String password, String unitId) {
 
-    @Autowired
-    private LocationRepository locationRepository;
+        Unit unit = unitRepository.findById(unitId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND, "Unidade não encontrada"));
 
-    @Autowired
-    private TeamRepository teamRepository;
-
-    public User registerRequester(String name, String email, String password, Long locationId) {
-        Location location = locationRepository.findById(locationId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Localização não encontrada"));
-        return register(name, email, password, UserRole.REQUESTER, location, null);
+        return register(
+                name, email, password, UserRole.REQUESTER, unit, null, null);
     }
 
+    @Transactional
     public User registerStaff(
-            String name, String email, String password, UserRole role, Long teamId) {
-        if (role == UserRole.REQUESTER) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "REQUESTER deve ser cadastrado pelo endpoint público");
+            String name, String email, String password,
+            UserRole role, Long teamId) {
+
+        if (role == UserRole.SUPPLIER) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "Informe o nome do fornecedor para cadastrar este perfil.");
+        }
+
+        return registerStaff(name, email, password, role, null, teamId);
+    }
+
+    @Transactional
+    public User registerStaff(
+            String name, String email, String password,
+            UserRole role, String supplier, Long teamId) {
+
+        if (role == null || role == UserRole.REQUESTER) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "REQUESTER deve ser cadastrado pelo endpoint público.");
         }
 
         Team team = null;
+
         if (requiresTeam(role)) {
             if (teamId == null) {
-                throw new ApiException(HttpStatus.BAD_REQUEST,
-                        "O perfil informado exige uma equipe");
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "O perfil informado exige uma equipe.");
             }
+
             team = teamRepository.findById(teamId)
-                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Equipe não encontrada"));
+                    .orElseThrow(() -> new ApiException(
+                            HttpStatus.NOT_FOUND, "Equipe não encontrada."));
         } else if (teamId != null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "O perfil informado não deve possuir equipe");
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "O perfil informado não deve possuir equipe.");
         }
 
-        return register(name, email, password, role, null, team);
+        if (role == UserRole.SUPPLIER
+                && (supplier == null || supplier.isBlank())) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "Informe o nome do fornecedor.");
+        }
+
+        return register(
+                name, email, password, role, null, team, supplier);
     }
 
     private User register(
-            String name, String email, String password, UserRole role,
-            Location location, Team team) {
-        var userExists = userRepository.findUserByEmail(email).isPresent();
-        if (userExists) {
-            throw new ApiException(HttpStatus.CONFLICT, "Email já registrado");
+            String name,
+            String email,
+            String password,
+            UserRole role,
+            Unit unit,
+            Team team,
+            String supplier) {
+
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT, "E-mail já registrado.");
         }
 
-        var encodedPassword = passwordEncoder.encode(password);
-        var newUser = new User(name, email, encodedPassword, role);
-        newUser.setLocation(location);
+        User newUser = new User();
+
+        String prefix = role == UserRole.SUPPLIER ? "EXT-" : "USR-";
+
+        newUser.setCode(prefix + String.format(
+                "%05d", userRepository.nextCodeNumber()));
+
+        newUser.setName(name);
+        newUser.setEmail(email.toLowerCase());
+        newUser.setPassword(passwordEncoder.encode(password));
+        newUser.setRole(role);
+        newUser.setUnit(unit);
         newUser.setTeam(team);
+        newUser.setSupplier(
+                role == UserRole.SUPPLIER ? supplier : null);
+
+        // Solicitantes aguardam ativação; funcionários são criados ativos.
+        newUser.setActive(role != UserRole.REQUESTER);
 
         return userRepository.save(newUser);
     }
 
     private boolean requiresTeam(UserRole role) {
         return role == UserRole.TRIAGE_AGENT
-                || role == UserRole.SPECIALIST
-                || role == UserRole.SUPPLIER;
+                || role == UserRole.SPECIALIST;
     }
 }
