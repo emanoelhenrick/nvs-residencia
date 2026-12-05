@@ -2,6 +2,29 @@
 
 Sistema de suporte técnico para centralizar chamados, histórico de atendimentos, incidentes e indicadores da operação da Nexo Varejo.
 
+## Acesso rápido (deploy)
+
+| O quê | Link |
+| --- | --- |
+| Frontend (Vercel) | https://nvs-frontend.vercel.app |
+| Backend / API (Render) | https://nvs-backend-6vgf.onrender.com |
+| Saúde da API | https://nvs-backend-6vgf.onrender.com/health |
+| Repositório | https://github.com/emanoelhenrick/nvs-residencia |
+
+> **Atenção:** o backend roda no plano gratuito do Render, que "dorme" após cerca de 15 minutos sem requisições. O primeiro acesso depois disso pode levar de 1 a 2 minutos para responder. Antes de uma apresentação, abra o link de **Saúde da API** alguns minutos antes para acordar o serviço.
+
+## Sumário
+
+- [Integrantes](#integrantes)
+- [Stack escolhida](#stack-escolhida)
+- [Pré-requisitos](#pré-requisitos)
+- [Configuração do ambiente](#configuração-do-ambiente)
+- [Execução local](#execução-local)
+- [Testes e builds](#testes-e-builds)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Convenções de desenvolvimento](#convenções-de-desenvolvimento)
+- [Estado atual](#estado-atual)
+
 ## Integrantes
 
 <table width="100%">
@@ -81,13 +104,16 @@ Sistema de suporte técnico para centralizar chamados, histórico de atendimento
 | Backend | Java + Spring Boot | Java 21 / Spring Boot 4.1.1 |
 | Build backend | Gradle Wrapper | 9.7.1 |
 | Banco de dados | PostgreSQL | 16 |
+| Migrations | Flyway | Executadas automaticamente na subida do backend |
 | Autenticação | JWT, stateless | Implementada (login, cadastro e redefinição de senha) |
 | Testes | JUnit/Spring Test e Jasmine/Karma | Conforme os projetos |
-| Publicação inicial | Vercel para frontend; AWS para backend e PostgreSQL/RDS | Planejada |
+| Publicação | Vercel (frontend); Render (backend em Docker e PostgreSQL) | Em produção |
 
 ### Justificativa
 
 Angular e Spring Boot foram escolhidos porque são tecnologias já conhecidas pela equipe, reduzem o tempo de entrada e oferecem padrões maduros para manutenção. PostgreSQL atende ao histórico transacional e à correlação de incidentes com consistência ACID. JWT permite autenticação stateless e escala horizontal, mas exige proteção do segredo, expiração e rotação de tokens. A principal atenção inicial é manter Java, Spring Boot, Node e Angular em versões compatíveis e evitar que segredos sejam versionados.
+
+> O planejamento original previa AWS (backend e RDS) para a publicação. O deploy atual usa Render e Vercel; veja [Publicação (deploy)](#publicação-deploy).
 
 ## Pré-requisitos
 
@@ -112,6 +138,8 @@ Angular e Spring Boot foram escolhidos porque são tecnologias já conhecidas pe
    cp .env.example .env
    ```
 
+   No Windows (PowerShell), use `Copy-Item .env.example .env`.
+
 3. Altere `POSTGRES_PASSWORD` e `JWT_SECRET` no `.env`. O arquivo `.env` é ignorado pelo Git e nunca deve conter valores reais em commits.
 
 ### Variáveis de ambiente
@@ -129,6 +157,7 @@ Angular e Spring Boot foram escolhidos porque são tecnologias já conhecidas pe
 | `SERVER_PORT` | Porta HTTP do backend | `8080` |
 | `SLA_TIME_ZONE` | Fuso horário usado na cobertura do SLA | `America/Recife` |
 | `SLA_HOLIDAYS` | Datas sem cobertura, separadas por vírgula (`AAAA-MM-DD`) | `2026-12-25,2027-01-01` |
+| `NVS_AUTH_RESET_URL` | URL da tela de redefinição de senha usada no link gerado | `http://localhost:4200/reset-password` |
 
 ### Prazos de SLA dos chamados
 
@@ -168,6 +197,8 @@ ficam no histórico.
 | Indicadores | `GET /metrics/sla?priority=&team=&from=&to=`, `GET /sla/report`, `GET /sla/violations` |
 | Outros | `GET /notifications`, `GET /access-logs`, `GET /health` |
 
+A documentação interativa (Swagger UI) fica em `/swagger-ui.html` e a especificação OpenAPI em `/v3/api-docs`.
+
 Regras que o backend aplica:
 
 - **Cancelamento** só em chamados Abertos ou Em triagem.
@@ -191,12 +222,19 @@ Acesse:
 - Frontend: http://localhost:4200
 - Backend: http://localhost:8080
 - Saúde da API: http://localhost:8080/health
+- Swagger: http://localhost:8080/swagger-ui.html
 - PostgreSQL: `localhost:5432`
 
 Para parar os serviços:
 
 ```bash
 docker compose down
+```
+
+Para parar e também apagar os dados do banco local:
+
+```bash
+docker compose down -v
 ```
 
 ### Sem container para as aplicações
@@ -213,6 +251,8 @@ Em um terminal, execute o backend:
 cd backend
 ./gradlew bootRun
 ```
+
+No Windows (PowerShell), use `.\gradlew bootRun`. O comando fica "executando" enquanto o servidor estiver no ar; isso é o esperado. Para parar, use `Ctrl + C`.
 
 Em outro terminal, instale e execute o frontend:
 
@@ -242,6 +282,7 @@ npm run build
 ```
 
 O endpoint `GET /health` retorna `{ "status": "ONLINE" }` sem autenticação para permitir monitoramento básico. Os demais endpoints devem exigir autenticação quando forem implementados.
+
 
 ## Estrutura do repositório
 
@@ -341,23 +382,6 @@ Usamos [Conventional Commits](https://www.conventionalcommits.org/):
 
 Exemplo: `feat: adiciona correlação automática de chamados por unidade`.
 
-### Pull Requests
-
-Toda alteração deve partir de `develop`, usar o template em `.github/PULL_REQUEST_TEMPLATE.md`, informar como foi validada e receber pelo menos uma revisão antes do merge. O CI precisa estar verde.
-
-Os responsáveis por aprovar Pull Requests são [Emanoel Henrick](https://github.com/emanoelhenrick) e [Raiele Leite](https://github.com/RaieleLeite). Pelo menos uma dessas pessoas deve revisar cada PR.
-
-## Publicação inicial
-
-- Frontend: Vercel, conectado ao repositório e ao branch de produção.
-- Backend: AWS, preferencialmente em serviço gerenciado ou containerizado.
-- Banco: PostgreSQL em AWS RDS, com backups, credenciais em secret manager e acesso restrito à rede do backend.
-- Segredos de produção: nunca usar `.env` versionado; configurar no provedor de deploy.
-
 ## Estado atual
 
-A estrutura executável inclui frontend Angular, backend Spring Boot, PostgreSQL local via Docker Compose, endpoint `/health`, testes e pipeline de build/testes. O backend cobre o fluxo completo do MVP: abertura, triagem com matriz de prioridade, surtos, ciclo de vida com pausa de SLA, fechamento (manual e automático), configuração sem código, indicadores e autenticação JWT. Pendentes: o frontend ainda não usa os endpoints novos (matriz, configuração, `/metrics/sla`, fechamento manual, tela de redefinição de senha); upload real de anexos; comentários internos; envio de e-mail; escala de sobreaviso para P1 fora do horário; janela de cobertura configurável por unidade.
-
-## Pull Request de referência
-
-A criar no GitHub a partir da branch `develop`, com revisão de outro integrante da equipe antes do merge.
+A estrutura executável inclui frontend Angular, backend Spring Boot, PostgreSQL local via Docker Compose, endpoint `/health`, testes e pipeline de build/testes. O backend cobre o fluxo completo do MVP: abertura, triagem com matriz de prioridade, surtos, ciclo de vida com pausa de SLA, fechamento (manual e automático), configuração sem código, indicadores e autenticação JWT.
