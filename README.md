@@ -20,6 +20,7 @@ Sistema de suporte técnico para centralizar chamados, histórico de atendimento
 - [Pré-requisitos](#pré-requisitos)
 - [Configuração do ambiente](#configuração-do-ambiente)
 - [Execução local](#execução-local)
+- [Usuários de demonstração](#usuários-de-demonstração)
 - [Testes e builds](#testes-e-builds)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Convenções de desenvolvimento](#convenções-de-desenvolvimento)
@@ -113,7 +114,6 @@ Sistema de suporte técnico para centralizar chamados, histórico de atendimento
 
 Angular e Spring Boot foram escolhidos porque são tecnologias já conhecidas pela equipe, reduzem o tempo de entrada e oferecem padrões maduros para manutenção. PostgreSQL atende ao histórico transacional e à correlação de incidentes com consistência ACID. JWT permite autenticação stateless e escala horizontal, mas exige proteção do segredo, expiração e rotação de tokens. A principal atenção inicial é manter Java, Spring Boot, Node e Angular em versões compatíveis e evitar que segredos sejam versionados.
 
-> O planejamento original previa AWS (backend e RDS) para a publicação. O deploy atual usa Render e Vercel; veja [Publicação (deploy)](#publicação-deploy).
 
 ## Pré-requisitos
 
@@ -283,6 +283,21 @@ npm run build
 
 O endpoint `GET /health` retorna `{ "status": "ONLINE" }` sem autenticação para permitir monitoramento básico. Os demais endpoints devem exigir autenticação quando forem implementados.
 
+## Usuários de demonstração
+
+As migrations do banco (Flyway) já criam usuários de exemplo, então o sistema pode ser testado logo após subir, tanto localmente quanto no deploy. **A senha de todos é `demo@nexo123`.**
+
+| Perfil | Nome | E-mail | O que dá para testar |
+| --- | --- | --- | --- |
+| Solicitante | Ana Silva | `ana.silva@nexovarejo.com.br` | Abrir e acompanhar chamados |
+| Solicitante | Bruno Rocha | `bruno.rocha@nexovarejo.com.br` | Abrir e acompanhar chamados |
+| Triagem | Marina Costa | `marina.costa@nexovarejo.com.br` | Fila de triagem, prioridade e atribuição |
+| Especialista | Rafael Melo | `rafael.melo@nexovarejo.com.br` | Atendimento de chamados (Sistemas N2) |
+| Especialista | João Santos | `joao.santos@nexovarejo.com.br` | Atendimento de chamados (Infraestrutura) |
+| Fornecedor | Carlos Nunes | `carlos@tecprint.com.br` | Atendimento como fornecedor externo (TecPrint) |
+| Líder | Paulo Lima | `paulo.lima@nexovarejo.com.br` | Acesso completo, incluindo a Administração |
+
+Para um primeiro teste, entre com o **Paulo Lima** (líder), que enxerga todas as telas. Depois, para ver o fluxo completo de um chamado, abra um chamado com a **Ana Silva**, faça a triagem com a **Marina Costa** e atenda com o **Rafael Melo**.
 
 ## Estrutura do repositório
 
