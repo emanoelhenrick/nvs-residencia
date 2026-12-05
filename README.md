@@ -81,7 +81,7 @@ Sistema de suporte técnico para centralizar chamados, histórico de atendimento
 | Backend | Java + Spring Boot | Java 21 / Spring Boot 4.1.1 |
 | Build backend | Gradle Wrapper | 9.7.1 |
 | Banco de dados | PostgreSQL | 16 |
-| Autenticação | JWT, stateless | A implementar |
+| Autenticação | JWT, stateless | Implementada (login, cadastro e redefinição de senha) |
 | Testes | JUnit/Spring Test e Jasmine/Karma | Conforme os projetos |
 | Publicação inicial | Vercel para frontend; AWS para backend e PostgreSQL/RDS | Planejada |
 
@@ -132,11 +132,14 @@ Angular e Spring Boot foram escolhidos porque são tecnologias já conhecidas pe
 
 ### Prazos de SLA dos chamados
 
-O chamado registra automaticamente a abertura. A equipe de triagem define a prioridade
-por `PATCH /api/v1/tickets/{id}/priority` com `{"priority":"P1"}` (valores: `P1` a `P4`).
-O sistema calcula os prazos a partir da abertura e retorna na propriedade `sla` da
-resposta do chamado os limites, horários-limite, minutos consumidos e violações de TMR
-e TMS. Os tempos consumidos contam apenas dentro da cobertura aplicável:
+O chamado registra automaticamente a abertura. A prioridade nunca é escolhida diretamente:
+ela sai da matriz severidade (S1–S4) × urgência (alta/média/baixa), editável em
+`/api/v1/config/priority-matrix`. A triagem (`POST /tickets/{id}/triage`) aceita o campo
+opcional `urgencyLevel`; sem ele a matriz usa urgência média. Para reavaliar depois, use
+`PUT /api/v1/tickets/{id}/priority` com `{"severity":"S2","urgency":"alta","justification":"..."}`.
+Os prazos abaixo são os valores iniciais e podem ser alterados em `/api/v1/config/sla-policies`
+(a janela de cobertura continua fixa no código). Os tempos consumidos contam apenas dentro
+da cobertura aplicável:
 
 | Prioridade | TMR | TMS | Cobertura |
 | --- | ---: | ---: | --- |
@@ -146,11 +149,32 @@ e TMS. Os tempos consumidos contam apenas dentro da cobertura aplicável:
 | P4 — Baixo | 4 h | 72 h | Segunda a sexta, 8h–18h |
 
 Cadastre as datas de feriados nacionais, estaduais e locais em `SLA_HOLIDAYS`; nesses
-dias, P2, P3 e P4 não consomem prazo. P1 continua contando 24/7. Uma primeira resposta
-efetiva é registrada ao enviar uma resposta da equipe por
-`POST /api/v1/tickets/{id}/responses` com `{"message":"..."}`. A resolução é registrada
-por `POST /api/v1/tickets/{id}/resolve`. Ambos os horários aparecem no chamado e os
-eventos ficam no histórico.
+dias, P2, P3 e P4 não consomem prazo. P1 continua contando 24/7. A primeira resposta é
+registrada quando a triagem classifica e atribui o chamado. A resolução é registrada por
+`POST /api/v1/tickets/{id}/resolve`. Ambos os horários aparecem no chamado e os eventos
+ficam no histórico.
+
+### Endpoints do backend (todos sob `/api/v1`)
+
+| Área | Endpoints |
+| --- | --- |
+| Sessão | `POST /auth/login`, `POST /auth/register`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /me` |
+| Cadastros | `GET /units` (`GET /stores`), `GET /categories`, `GET /teams`, `/users` |
+| Chamados | `GET/POST /tickets`, `GET /tickets/{id}`, `GET /tickets/{id}/history` |
+| Triagem | `GET /triage/queue`, `POST /tickets/{id}/start-triage`, `POST /tickets/{id}/triage`, `PUT /tickets/{id}/priority` |
+| Surtos | `GET /tickets/{id}/outbreak-suggestion`, `POST /tickets/{id}/children`, `POST /incidents/link`, `POST /incidents/discard` |
+| Ciclo de vida | `wait`, `resume`, `send-info`, `resolve`, `close`, `cancel`, `reopen`, `continue`, `reassess`, `escalate`, `comments`, `evidences` (todos `POST /tickets/{id}/...`) |
+| Configuração | `GET/PUT /config/priority-matrix`, `/config/sla-policies`, `/config/outbreak` (leitura: equipe; alteração: líder) |
+| Indicadores | `GET /metrics/sla?priority=&team=&from=&to=`, `GET /sla/report`, `GET /sla/violations` |
+| Outros | `GET /notifications`, `GET /access-logs`, `GET /health` |
+
+Regras que o backend aplica:
+
+- **Cancelamento** só em chamados Abertos ou Em triagem.
+- **Fechamento** (`POST /tickets/{id}/close`): o solicitante confirma a resolução ou a equipe encerra. Com SLA violado, a violação é registrada e a equipe precisa justificar (RN12). Sem manifestação em 48h, o job fecha sozinho.
+- **Escalonamento** com `assigneeId` (ou só `teamId`) troca de fato o responsável/equipe; só com `text` apenas registra a revisão.
+- **Surto**: 3 chamados da mesma categoria e unidade em até 15 min (configurável). Ao atingir o mínimo, a triagem recebe uma notificação; o vínculo continua exigindo confirmação.
+- **Esqueci a senha**: gera um link de uso único válido por 30 min. Ainda não há envio de e-mail: o link é escrito no log do backend. Configure a URL da tela em `NVS_AUTH_RESET_URL` (padrão `http://localhost:4200/reset-password`).
 
 ## Execução local
 
@@ -332,7 +356,7 @@ Os responsáveis por aprovar Pull Requests são [Emanoel Henrick](https://github
 
 ## Estado atual
 
-A estrutura executável inclui frontend Angular, backend Spring Boot, PostgreSQL local via Docker Compose, endpoint `/health`, testes e pipeline de build/testes. O backend já registra chamados e controla TMR/TMS por prioridade, incluindo respostas, resolução e cobertura de feriados. Autenticação JWT, integrações e classificação por IA permanecem como próximas entregas.
+A estrutura executável inclui frontend Angular, backend Spring Boot, PostgreSQL local via Docker Compose, endpoint `/health`, testes e pipeline de build/testes. O backend cobre o fluxo completo do MVP: abertura, triagem com matriz de prioridade, surtos, ciclo de vida com pausa de SLA, fechamento (manual e automático), configuração sem código, indicadores e autenticação JWT. Pendentes: o frontend ainda não usa os endpoints novos (matriz, configuração, `/metrics/sla`, fechamento manual, tela de redefinição de senha); upload real de anexos; comentários internos; envio de e-mail; escala de sobreaviso para P1 fora do horário; janela de cobertura configurável por unidade.
 
 ## Pull Request de referência
 

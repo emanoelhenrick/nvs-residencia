@@ -1,3 +1,4 @@
+
 package com.nvs.ams.presentation.dto.response;
 
 import com.nvs.ams.domain.models.User;
@@ -7,7 +8,7 @@ public record SessionResponse(
         String name,
         String email,
         String role,
-        LocationResponse location,
+        UnitResponse unit,
         TeamResponse team
 ) {
     public static SessionResponse from(User user) {
@@ -16,7 +17,8 @@ public record SessionResponse(
                 user.getName(),
                 user.getEmail(),
                 user.getRole().name(),
-                user.getLocation() == null ? null : LocationResponse.from(user.getLocation()),
-                user.getTeam() == null ? null : TeamResponse.from(user.getTeam()));
+                user.getUnit() == null ? null : UnitResponse.from(user.getUnit()),
+                user.getTeam() == null ? null : TeamResponse.from(user.getTeam())
+        );
     }
 }

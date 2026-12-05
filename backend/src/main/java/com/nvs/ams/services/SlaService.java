@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -26,17 +27,31 @@ public class SlaService {
     private final Clock clock;
     private final ZoneId zone;
     private final Set<LocalDate> holidays;
+    private final SlaTargets targets;
 
+    /** Usa os prazos padrão do enum (testes e uso fora do Spring). */
+    public SlaService(Clock clock, String timeZone, String holidayDates) {
+        this(clock, timeZone, holidayDates, SlaTargets.DEFAULTS);
+    }
+
+    @Autowired
     public SlaService(Clock clock,//Configura o relógio, o fuso horário e os feriados utilizados no cálculo do SLA.
                       @Value("${nvs.sla.time-zone:America/Recife}") String timeZone,
-                      @Value("${nvs.sla.holidays:}") String holidayDates) {
+                      @Value("${nvs.sla.holidays:}") String holidayDates,
+                      SlaTargets targets) {
         this.clock = clock;
+        this.targets = targets;
         this.zone = ZoneId.of(timeZone);
         this.holidays = Arrays.stream(holidayDates.split(","))
                 .map(String::trim)
                 .filter(value -> !value.isEmpty())
                 .map(LocalDate::parse)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** Fuso horário de referência do SLA (também usado nos horários exibidos no histórico). */
+    public ZoneId zone() {
+        return zone;
     }
 
     public SlaMetrics snapshot(Ticket ticket) {//recebe o chamado e verifica a prioridade
@@ -68,21 +83,24 @@ public class SlaService {
         long currentTmsExtension = ticket.getResolvedAt() == null
                 && ticket.isTmsPauseEligible() ? currentPauseSeconds : 0;
 
+        Duration tmrTarget = targets.firstResponse(priority);
+        Duration tmsTarget = targets.resolution(priority);
+
         Instant tmrDeadline = addCoveredTime(
                 ticket.getOpenedAt(),
-                priority.getFirstResponseTarget().plusSeconds(
+                tmrTarget.plusSeconds(
                         ticket.getTmrPauseExtensionSeconds() + currentTmrExtension),
                 priority);
         Instant tmsDeadline = addCoveredTime(
                 ticket.getOpenedAt(),
-                priority.getResolutionTarget().plusSeconds(
+                tmsTarget.plusSeconds(
                         ticket.getTmsPauseExtensionSeconds() + currentTmsExtension),
                 priority);
 
         return new SlaMetrics(
                 priority,
-                priority.getFirstResponseTarget().toMinutes(),
-                priority.getResolutionTarget().toMinutes(),
+                tmrTarget.toMinutes(),
+                tmsTarget.toMinutes(),
                 tmrDeadline,
                 tmsDeadline,
                 Duration.ofSeconds(tmrConsumedSeconds).toMinutes(),
@@ -96,10 +114,10 @@ public class SlaService {
                 ticket.getFirstResponseAt() == null
                         && ticket.getResolvedAt() == null
                         && tmrConsumedSeconds * 100
-                                >= priority.getFirstResponseTarget().toSeconds() * 80,
+                                >= tmrTarget.toSeconds() * 80,
                 ticket.getResolvedAt() == null
                         && tmsConsumedSeconds * 100
-                                >= priority.getResolutionTarget().toSeconds() * 80);
+                                >= tmsTarget.toSeconds() * 80);
     }
 
     private Instant addCoveredTime(Instant start, Duration target,//Calcula o prazo final do SLA,

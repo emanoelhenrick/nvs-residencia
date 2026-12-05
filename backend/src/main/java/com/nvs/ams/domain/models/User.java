@@ -19,16 +19,13 @@ import java.util.List;
 @NoArgsConstructor
 public class User implements UserDetails {
 
-    public User(String name, String email, String password, UserRole userRole) {
-        this.name = name;
-        this.email = email;
-        this.password = password;
-        this.role = userRole;
-    }
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    // Identificador público (ex.: USR-02518) exposto ao frontend como "id".
+    @Column(nullable = false, unique = true, updatable = false, length = 20)
+    private String code;
 
     @Column(nullable = false)
     private String name;
@@ -44,12 +41,23 @@ public class User implements UserDetails {
     private UserRole role;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "location_id")
-    private Location location;
+    @JoinColumn(name = "unit_id")
+    private Unit unit;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "team_id")
     private Team team;
+
+    // Organização do fornecedor (somente perfil SUPPLIER).
+    @Column(length = 120)
+    private String supplier;
+
+    // Dispositivo padrão do solicitante (ex.: PDV-07), capturado na abertura do chamado.
+    @Column(length = 60)
+    private String device;
+
+    @Column(nullable = false)
+    private boolean active = true;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -63,6 +71,6 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return UserDetails.super.isEnabled();
+        return this.active;
     }
 }
